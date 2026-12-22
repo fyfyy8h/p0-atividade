@@ -33,6 +33,7 @@ Conversas de reunião são informais, misturam assuntos e não repetem as mesmas
 | `app/parsing.py` | Tratamento da resposta |
 | `app/saida.py` | Apresentação do resultado |
 | `app/errors.py` | Erros da aplicação, com mensagens compreensíveis |
+| `tests/` | Testes automatizados, sem chamada real ao modelo |
 
 ## Limites do projeto
 
@@ -41,15 +42,28 @@ Apenas Python, execução local, um único LLM, entrada e saída em texto. Não 
 ## Requisitos
 
 - Windows, macOS ou Linux
-- Python 3.10 ou superior (desenvolvido e executado com Python 3.13)
-- Bibliotecas: `requests` e `python-dotenv` (versões em `requirements.txt`)
+- Python 3.10 ou superior (testado apenas com Python 3.13.2)
+- Bibliotecas: `requests`, `python-dotenv` e `pytest` (faixas de versão em `requirements.txt`)
 - Uma chave de API do Gemini, gratuita no [Google AI Studio](https://aistudio.google.com/)
+
+### Versões utilizadas
+
+Ambiente em que o projeto foi desenvolvido e testado:
+
+| Componente | Versão |
+|---|---|
+| Python | 3.13.2 |
+| requests | 2.34.2 |
+| python-dotenv | 1.2.4 |
+| pytest | 9.2.0 |
+
+O `requirements.txt` define as faixas aceitas (`requests>=2.32,<3`, `python-dotenv>=1.0,<2` e `pytest>=8`). As demais bibliotecas instaladas (`certifi`, `charset-normalizer`, `urllib3`, `colorama`, `iniconfig`, `packaging` e `Pygments`) são dependências instaladas automaticamente por essas três.
 
 ## Instalação (Windows, PowerShell)
 
 ```powershell
-git clone https://github.com/SEU_USUARIO/NOME_DO_REPOSITORIO.git
-cd NOME_DO_REPOSITORIO
+git clone https://github.com/fyfyy8h/p0-atividade.git
+cd p0-atividade
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -82,7 +96,7 @@ Variáveis do `.env`:
 | `GEMINI_MAX_OUTPUT_TOKENS` | Não | `2048` | Limite de tamanho da resposta |
 | `GEMINI_TIMEOUT_SECONDS` | Não | `30` | Tempo máximo de espera pela API |
 
-Os nomes de modelo mudam com o tempo. Se aparecer "modelo não encontrado", consulte a [documentação do Gemini](https://ai.google.dev/gemini-api/docs/models) e atualize `GEMINI_MODEL`.
+Os nomes de modelo mudam com o tempo. Se aparecer "modelo não encontrado", consulte a [documentação do Gemini](https://ai.google.dev/gemini-api/docs/models) e atualize `GEMINI_MODEL`. Se ocorrerem timeouts, aumente `GEMINI_TIMEOUT_SECONDS` ou use um modelo mais rápido, como `gemini-3.5-flash-lite`.
 
 ## Execução
 
@@ -131,9 +145,9 @@ A aplicação encerra com mensagem compreensível, sem exibir erro técnico exte
 | Entrada vazia | `Erro: O texto está vazio. Informe a discussão que deseja analisar.` |
 | Texto maior que 20.000 caracteres | Pede para dividir o texto em partes menores |
 | Credencial ausente | `Erro: A chave da API não foi encontrada. Copie o arquivo .env.example para .env e preencha GEMINI_API_KEY.` |
-| Credencial inválida ou sem permissão | `Erro: A API negou o acesso (HTTP 401). Verifique se a chave é válida e tem permissão.` |
+| Credencial inválida ou sem permissão | Informa que a API recusou a chave ou negou o acesso (por exemplo, `HTTP 401`) e orienta a verificar a chave |
 | Falha de comunicação | `Erro: Não foi possível conectar à API. Verifique sua conexão com a internet.` |
-| Timeout | Informa o tempo esgotado e sugere aumentar `GEMINI_TIMEOUT_SECONDS` |
+| Timeout | Informa que a API não respondeu no tempo definido e sugere aumentar `GEMINI_TIMEOUT_SECONDS` |
 | Serviço indisponível (HTTP 5xx) | Informa a indisponibilidade e orienta tentar mais tarde |
 | Limite de uso atingido (HTTP 429) | Pede para aguardar alguns instantes |
 | Resposta vazia ou em formato inesperado | Informa que a resposta do modelo não pôde ser interpretada |
@@ -151,11 +165,32 @@ Feitos manualmente com `python main.py` e uma chave válida:
 | Credencial ausente | `GEMINI_API_KEY` removida do `.env` | Mensagem pedindo para preencher a chave |
 | Credencial inválida | Chave alterada propositalmente | `HTTP 401` com mensagem controlada, sem traceback |
 | Falha de comunicação | Internet desligada | Mensagem de falha de conexão |
-| Timeout | PREENCHER (teste com `GEMINI_TIMEOUT_SECONDS=1`) | PREENCHER |
+| Timeout | `GEMINI_TIMEOUT_SECONDS=1` no `.env` | Mensagem informando que a API não respondeu no tempo definido e sugerindo aumentar `GEMINI_TIMEOUT_SECONDS`; encerrou sem traceback |
 
 ### Testes simulados (sem chamada real)
 
-Cenários que não dá para provocar de forma confiável com o serviço real, como indisponibilidade (HTTP 5xx) e limite de uso (HTTP 429), serão cobertos por testes automatizados com respostas simuladas, que entram no nível Avançado.
+Os testes automatizados da pasta `tests/` substituem a API por respostas e erros simulados, portanto não usam a chave, não dependem de internet e não consomem o limite de uso. Cobrem:
+
+- validação da entrada (vazia, só espaços, grande demais, leitura de arquivo);
+- configuração (chave ausente, valores inválidos, parâmetros opcionais) e garantia de que a chave não aparece nos objetos exibidos;
+- preparação da solicitação (a chave não é incluída no corpo enviado);
+- falhas de comunicação simuladas: credencial recusada, modelo não encontrado, limite de uso (429), indisponibilidade (5xx), timeout, falha de conexão e resposta que não é JSON;
+- interpretação de respostas válidas e inválidas (vazia, bloqueada, cortada pelo limite de tokens, formato inesperado);
+- o fluxo completo do programa, com mensagens de erro compreensíveis e sem traceback.
+
+Cenários como indisponibilidade (5xx) e limite de uso (429) não podem ser provocados de forma confiável com o serviço real, por isso são verificados apenas nos testes simulados.
+
+## Execução dos testes
+
+Com o ambiente virtual ativo:
+
+```powershell
+python -m pytest
+```
+
+## Registros de execução
+
+A aplicação grava o arquivo `p0.log` (ignorado pelo Git) com data, modelo utilizado, tamanho da entrada em caracteres, status HTTP e tempo de resposta. Não grava chaves, tokens, credenciais nem o conteúdo dos textos analisados.
 
 ## Limitações conhecidas
 
@@ -163,3 +198,14 @@ Cenários que não dá para provocar de forma confiável com o serviço real, co
 - O modelo pode acrescentar detalhes que não estavam no texto original. Em um teste, o resumo afirmou que um processador da AMD era uma "substituição", o que a entrada não dizia. Revise o resultado antes de confiar nele.
 - A qualidade das palavras-chave varia entre execuções.
 - Em um teste inicial, a chamada ficou sem resposta por mais de 30 segundos (timeout). A espera pode ser aumentada em `GEMINI_TIMEOUT_SECONDS`, e trocar o modelo em `GEMINI_MODEL` também ajuda.
+- O plano gratuito da API tem limites de uso e pode recusar chamadas ao atingi-los.
+- Não use textos confidenciais de reuniões: confira os termos de uso de dados da sua conta do Gemini.
+
+## Marcos do projeto (tags)
+
+| Tag | O que contém |
+|---|---|
+| `p0-basico` | Fluxo mínimo: entrada no terminal, chamada ao Gemini e exibição da resposta |
+| `p0-intermediario` | Código organizado em módulos, tratamento de erros e documentação de instalação e configuração |
+| `p0-avancado` | Testes automatizados, registros de execução, versões documentadas e validação em ambiente limpo |
+
