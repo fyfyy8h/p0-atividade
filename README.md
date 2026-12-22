@@ -57,7 +57,7 @@ Ambiente em que o projeto foi desenvolvido e testado:
 | python-dotenv | 1.2.4 |
 | pytest | 9.2.0 |
 
-O `requirements.txt` define as faixas aceitas (`requests>=2.32,<3`, `python-dotenv>=1.0,<2` e `pytest>=8`). As demais bibliotecas instaladas (`certifi`, `charset-normalizer`, `urllib3`, `colorama`, `iniconfig`, `packaging` e `Pygments`) são dependências instaladas automaticamente por essas três.
+
 
 ## Instalação (Windows, PowerShell)
 
@@ -196,7 +196,7 @@ A aplicação grava o arquivo `p0.log` (ignorado pelo Git) com data, modelo util
 
 - Textos acima de 20.000 caracteres são recusados.
 - O modelo pode acrescentar detalhes que não estavam no texto original. Em um teste, o resumo afirmou que um processador da AMD era uma "substituição", o que a entrada não dizia. Revise o resultado antes de confiar nele.
-- A qualidade das palavras-chave varia entre execuções.
+- A qualidade das palavras-chave varia entre execuções: com a mesma entrada, duas execuções devolveram listas diferentes (por exemplo, "impacto em inocentes" em uma e "população inocente" na outra).
 - Em um teste inicial, a chamada ficou sem resposta por mais de 30 segundos (timeout). A espera pode ser aumentada em `GEMINI_TIMEOUT_SECONDS`, e trocar o modelo em `GEMINI_MODEL` também ajuda.
 - O plano gratuito da API tem limites de uso e pode recusar chamadas ao atingi-los.
 - Não use textos confidenciais de reuniões: confira os termos de uso de dados da sua conta do Gemini.
