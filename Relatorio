@@ -1,0 +1,53 @@
+# Relatório de execução — P0
+
+## Evolução por nível
+
+**Básico.** Script único (`main.py`) que lê uma linha do terminal, chama o Gemini por REST com `requests` (endpoint `generateContent`, chave no cabeçalho `x-goog-api-key`) e imprime a resposta. A chave fica no `.env`, lido com `python-dotenv`, e o `.gitignore` impede seu envio ao GitHub. Tag `p0-basico`.
+
+**Intermediário.** O script foi separado em módulos com uma responsabilidade cada: entrada, configuração, preparação da solicitação, chamada ao modelo, interpretação da resposta, saída e erros. A entrada passou a aceitar várias linhas (marcador `FIM`) ou um arquivo. Foram tratados: entrada vazia, credencial ausente e inválida, falha de comunicação, timeout, limite de uso, indisponibilidade e resposta inválida, todos com mensagem compreensível e sem traceback. Foram adicionados `.env.example`, README e pull request. Tag `p0-intermediario`.
+
+**Avançado.** Parâmetros do modelo configuráveis pelo `.env` (modelo, temperatura, limite de tokens e timeout); registros em `p0.log` sem chave nem conteúdo dos textos; 54 testes automatizados sem chamada real ao modelo; versões documentadas; validação em ambiente limpo. Tag `p0-avancado`.
+
+## Decisões principais
+
+1. **Chamada por REST com `requests`.** Alternativa considerada: SDK `google-genai`. Justificativa: deixa explícitos os códigos HTTP e os erros de comunicação, o que facilita tratá-los e simulá-los nos testes.
+2. **Resposta em JSON, validada pelo programa.** Alternativa considerada: texto livre. Justificativa: permite detectar resposta vazia, bloqueada, cortada ou em formato inesperado, e apresentar a saída sempre no mesmo formato.
+3. **Configuração por `.env` e variáveis de ambiente.** Alternativa considerada: chave e parâmetros no código. Justificativa: mantém a credencial fora do repositório e permite trocar modelo e tempo de espera sem editar o código.
+4. **Entrada colada no terminal com o marcador `FIM`, ou por arquivo.** Alternativa considerada: `input()` de uma linha. Justificativa: discussões de reunião têm várias linhas e linhas em branco.
+
+## Testes e resultados
+
+| Teste | Entrada ou situação | Resultado esperado | Resultado obtido |
+|---|---|---|---|
+| Sucesso (real) | Texto fictício sobre uma reunião promissora | Palavras-chave e resumo | Cinco palavras-chave e um resumo exibidos |
+| Sucesso em ambiente limpo (real) | Texto fictício sobre a hegemonia persa, em clone novo, seguindo só o README | Palavras-chave e resumo | Palavras-chave e resumo exibidos |
+| Entrada vazia (real) | `FIM` sem colar texto | Envio bloqueado, com orientação | `Erro: O texto está vazio. Informe a discussão que deseja analisar.`; nada foi enviado à API |
+| Credencial ausente (real) | `.env` sem chave | Mensagem de orientação | `Erro: A chave da API não foi encontrada. Copie o arquivo .env.example para .env e preencha GEMINI_API_KEY.` |
+| Credencial inválida (real) | Chave alterada propositalmente | Término controlado | `Erro: A API negou o acesso (HTTP 401). Verifique se a chave é válida e tem permissão.` |
+| Falha de comunicação (real) | Internet desligada | Mensagem compreensível | `Erro: Não foi possível conectar à API. Verifique sua conexão com a internet.` |
+| Timeout (real) | `GEMINI_TIMEOUT_SECONDS=1` | Mensagem de tempo esgotado | `Erro: A API não respondeu em 1 segundos. Tente novamente ou aumente GEMINI_TIMEOUT_SECONDS.`; sem traceback |
+| Variação entre execuções (real) | Mesma entrada executada duas vezes | Resultado semelhante | Palavras-chave diferentes em cada execução (por exemplo, "impacto em inocentes" e "população inocente") |
+| Testes simulados | `python -m pytest` | Todos passam | 54 passaram, na máquina de desenvolvimento e no clone limpo |
+
+**Validação em ambiente limpo.** Cloneei a branch em uma pasta nova e segui apenas o README: novo ambiente virtual, `pip install -r requirements.txt` e `copy .env.example .env`. O primeiro `python main.py` acusou a chave ausente, como esperado, pois o `.env` ainda tinha o valor de exemplo. Depois de preencher a chave, a execução funcionou e o `pytest` passou nos 54 testes. Ao comparar a saída da instalação com o README, encontrei uma imprecisão: a lista de dependências automáticas não incluía `idna` e `pluggy`. Corrigi o README. As instruções de instalação e execução funcionaram sem outros ajustes.
+
+## Falhas e limitações
+
+**Timeout na primeira chamada real.**
+- *O que aconteceu:* o programa ficou sem resposta até o tempo limite de 30 segundos e encerrou com um traceback longo e pouco útil para o usuário.
+- *Como foi identificado:* a última linha do erro era `ReadTimeout`. Ela indicava que a conexão foi feita e a resposta não chegou a tempo, e não que a chave fosse recusada. Confirmei listando os modelos da API, que respondeu com status 200.
+- *Como foi tratado:* troquei o modelo para o `gemini-3.5-flash-lite`, mais rápido segundo a documentação, e aumentei o tempo de espera. No Intermediário, o timeout passou a gerar uma mensagem clara. Não identifiquei a causa exata da lentidão.
+- *Por que permanece:* a lentidão pode voltar. A mensagem orienta o usuário a aumentar `GEMINI_TIMEOUT_SECONDS`.
+
+**O modelo acrescenta detalhes que não estavam no texto, e o resultado varia.** Em um teste, a entrada dizia apenas que o processador da AMD não queimou, e o resumo afirmou que ele era uma "substituição". Em outro, a entrada dizia que a hegemonia persa acabou depois de séculos de sofrimento, e o resumo afirmou que ela terminou após causar esse sofrimento, uma relação que o texto não estabelece. Além disso, com a mesma entrada, duas execuções devolveram listas de palavras-chave diferentes. Identifiquei comparando as saídas com as entradas. Não há correção definitiva: o prompt pede um resumo curto e a temperatura é baixa, mas o resultado precisa ser revisado por uma pessoa, e o README avisa isso.
+
+
+
+## Reflexão final
+
+Essa atividade me ajudou bastante a praticar meus conhecimentos de versionamento além de usar módulos para conectar com a ferramenta de IA para poder realizar a finalidade desse projeto que é o de resumir o assunto e gerar palavras-chave.
+
+
+## Vídeo de demonstração
+
+https://youtu.be/tDtiUjIZwmY

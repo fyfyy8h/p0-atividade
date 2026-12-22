@@ -209,3 +209,7 @@ A aplicação grava o arquivo `p0.log` (ignorado pelo Git) com data, modelo util
 | `p0-intermediario` | Código organizado em módulos, tratamento de erros e documentação de instalação e configuração |
 | `p0-avancado` | Testes automatizados, registros de execução, versões documentadas e validação em ambiente limpo |
 
+
+## Vídeo de demonstração
+
+[Assistir no YouTube](https://youtu.be/tDtiUjIZwmY)
